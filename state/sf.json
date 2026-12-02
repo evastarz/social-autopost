@@ -39,7 +39,9 @@
       "seeded": "2026-11-03T12:37:07.240Z"
     },
     "https://www.scontrinofelice.it/?p=80785": {
-      "seeded": "2026-11-03T12:37:07.240Z"
+      "seeded": "2026-11-03T12:37:07.240Z",
+      "facebook": "2026-12-02T07:06:11.950Z",
+      "telegram": "2026-12-02T07:06:14.234Z"
     },
     "https://www.scontrinofelice.it/?p=84775": {
       "seeded": "2026-11-03T12:37:07.240Z",
@@ -518,6 +520,10 @@
     "https://www.scontrinofelice.it/?p=77279": {
       "facebook": "2026-12-02T06:35:28.095Z",
       "telegram": "2026-12-02T06:35:30.157Z"
+    },
+    "https://www.scontrinofelice.it/?p=86224": {
+      "facebook": "2026-12-02T07:06:19.764Z",
+      "telegram": "2026-12-02T07:06:21.616Z"
     }
   }
 }
