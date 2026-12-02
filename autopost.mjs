@@ -18,6 +18,8 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHmac, randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import dns from 'node:dns/promises';
+import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -632,13 +634,49 @@ async function healthOk(id) {
   }
 }
 
+// Quando un sito non risponde: quali indirizzi (A/AAAA) risolve il DNS da questo computer e che certificato presenta ciascuno.
+// Serve a distinguere un problema di DNS (indirizzi diversi o vecchi) da uno del server/firewall. Restituisce un testo breve.
+export async function hostDiagnostics(url) {
+  const host = new URL(url).hostname;
+  const parts = [];
+  const ips = [];
+  for (const [fam, fn] of [['A', 'resolve4'], ['AAAA', 'resolve6']]) {
+    try {
+      const r = await dns[fn](host);
+      ips.push(...r);
+      parts.push(`${fam}: ${r.join(', ') || 'nessuno'}`);
+    } catch (e) {
+      parts.push(`${fam}: ${e.code || e.message}`);
+    }
+  }
+  try { parts.push(`NS: ${(await dns.resolveNs(host.split('.').slice(-2).join('.'))).join(', ')}`); } catch {}
+  for (const ip of ips.slice(0, 4)) {
+    // eslint-disable-next-line no-await-in-loop
+    const riga = await new Promise((resolve) => {
+      let finito = false;
+      const fine = (t) => { if (!finito) { finito = true; resolve(t); } };
+      const sock = tls.connect({ host: ip, port: 443, servername: host, rejectUnauthorized: false, timeout: 8000 }, () => {
+        const c = sock.getPeerCertificate();
+        const ok = !tls.checkServerIdentity(host, c);
+        const san = String(c.subjectaltname || '').replace(/DNS:/g, '').slice(0, 90);
+        fine(`${ip} -> certificato per [${c.subject?.CN || '?'}${san ? '; ' + san : ''}] emesso da ${c.issuer?.O || c.issuer?.CN || '?'}, scade ${c.valid_to || '?'}, nome ${ok ? 'CORRETTO' : 'NON CORRISPONDE'}`);
+        sock.end();
+      });
+      sock.on('error', (e) => fine(`${ip} -> errore ${e.code || e.message}`));
+      sock.on('timeout', () => { sock.destroy(); fine(`${ip} -> nessuna risposta (timeout)`); });
+    });
+    parts.push(riga);
+  }
+  return parts.join(' | ');
+}
+
 // Registro degli intoppi dei siti (state/incidents.json): serve a vedere se si ripetono agli stessi orari.
 const INCIDENTS_FILE = () => path.join(env('STATE_DIR', path.join(HERE, 'state')), 'incidents.json');
-async function logIncident(siteId, message) {
+async function logIncident(siteId, message, rete) {
   try {
     let list = [];
     try { list = JSON.parse(await readFile(INCIDENTS_FILE(), 'utf8')); } catch {}
-    list.push({ t: new Date().toISOString(), site: siteId, errore: String(message).slice(0, 120) });
+    list.push({ t: new Date().toISOString(), site: siteId, errore: String(message).slice(0, 120), ...(rete ? { rete: String(rete).slice(0, 700) } : {}) });
     await mkdir(path.dirname(INCIDENTS_FILE()), { recursive: true });
     await writeFile(INCIDENTS_FILE(), JSON.stringify(list.slice(-400), null, 1) + '\n');
   } catch {}
@@ -700,7 +738,9 @@ async function main() {
       // Problemi del sito (feed non raggiungibile, ecc.): avviso (e esecuzione "rossa" su GitHub) solo se durano da almeno
       // 15 minuti, così i piccoli intoppi passeggeri del server non ti disturbano.
       if (!dry && !test) {
-        await logIncident(site.id, redact(e.message));
+        const rete = await hostDiagnostics(site.feed).catch((x) => `diagnosi non riuscita: ${x.message}`);
+        e.info = { ...(e.info || {}), rete };
+        await logIncident(site.id, redact(e.message), rete);
         const hf = await healthFail(site.id);
         const since = hf.since;
         if (Date.now() - Date.parse(hf.runSince) >= 10 * 60e3) wantRestart(`${site.name}: sito non raggiungibile da questo computer da 10+ minuti`);
