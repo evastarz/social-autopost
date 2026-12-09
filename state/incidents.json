@@ -765,5 +765,11 @@
   "site": "sf",
   "errore": "Feed non raggiungibile: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
   "rete": "A: 86.105.14.22 | AAAA: ENODATA | NS: ns1.siteground.net, ns2.siteground.net | 86.105.14.22 -> certificato per [*.vhosting-it.com; *.vhosting-it.com, vhosting-it.com] emesso da DigiCert Inc, scade Jan  7 23:59:59 2027 GMT, nome NON CORRISPONDE"
+ },
+ {
+  "t": "2026-12-09T20:57:06.975Z",
+  "site": "sf",
+  "errore": "Feed non raggiungibile: HTTP 500",
+  "rete": "A: 86.105.14.22 | AAAA: ENODATA | NS: ns2.siteground.net, ns1.siteground.net | 86.105.14.22 -> certificato per [www.scontrinofelice.it; scontrinofelice.it, www.scontrinofelice.it] emesso da Let's Encrypt, scade Jan 24 20:03:26 2027 GMT, nome CORRETTO"
  }
 ]
