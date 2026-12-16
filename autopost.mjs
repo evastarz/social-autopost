@@ -144,6 +144,9 @@ export async function sendAlert(key, text, force = false) {
 
 // ---------- Lettura del feed ----------
 
+// Identificazione delle richieste ai siti: formato standard dei bot dichiarati ("Mozilla/5.0 (compatible; ...)"), più facile da accettare per i firewall.
+const UA = 'Mozilla/5.0 (compatible; AutopostBot/1.0; +https://github.com/evastarz/social-autopost)';
+
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 export function decodeEntities(s) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
@@ -253,7 +256,7 @@ export function freshPreviewUrl(link, stamp = Date.now()) {
 
 async function logOgImage(url) {
   try {
-    const html = await (await fetch(url, { headers: { 'User-Agent': 'autopost/1.0' }, signal: AbortSignal.timeout(15000) })).text();
+    const html = await (await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) })).text();
     const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
       || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
     console.log(m ? `🖼️ Immagine di anteprima: ${decodeEntities(m[1])}` : '⚠️ La pagina non ha og:image: l\'anteprima potrebbe non avere immagine.');
@@ -366,7 +369,7 @@ async function fetchFeed(url) {
   let last;
   for (let i = 1; i <= 3; i++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'autopost/1.0' }, signal: AbortSignal.timeout(20000) });
+      const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
       if (res.ok) return await res.text();
       last = new Error(`HTTP ${res.status}`);
     } catch (e) {
@@ -639,6 +642,12 @@ async function healthOk(id) {
 export async function hostDiagnostics(url) {
   const host = new URL(url).hostname;
   const parts = [];
+  try {
+    const mioIp = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) })).text()).trim();
+    parts.unshift(`IP di questo computer GitHub: ${mioIp}`);
+  } catch {
+    parts.unshift('IP di questo computer GitHub: non rilevato');
+  }
   const ips = [];
   for (const [fam, fn] of [['A', 'resolve4'], ['AAAA', 'resolve6']]) {
     try {
