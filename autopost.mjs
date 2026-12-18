@@ -724,6 +724,24 @@ async function restartOnNewRunner(motivo) {
 }
 const wantRestart = (motivo) => { NEED_RESTART ??= motivo; };
 
+// Per ogni giro registra l'IP del computer di GitHub e se al primo controllo i siti rispondevano (state/runs-ip.json):
+// serve a mostrare all'hosting quali indirizzi funzionano e quali no.
+async function recordRunIp(ok) {
+  const run = process.env.GITHUB_RUN_ID;
+  if (!run) return;
+  const file = path.join(env('STATE_DIR', path.join(HERE, 'state')), 'runs-ip.json');
+  let list = [];
+  try { list = JSON.parse(await readFile(file, 'utf8')); } catch {}
+  if (list.some((r) => r.run === run)) return;
+  let ip = '?';
+  try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) })).text()).trim(); } catch {}
+  list.push({ t: new Date().toISOString(), run, ip, primo_controllo: ok ? 'ok' : 'errore' });
+  try {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify(list.slice(-300), null, 1) + '\n');
+  } catch {}
+}
+
 async function main() {
   const dry = process.argv.includes('--dry-run');
   const test = process.argv.find((a) => a.startsWith('--test='))?.slice(7);
@@ -733,6 +751,7 @@ async function main() {
   if (test && !only) throw new Error('Per la prova indica il sito, es. --test=telegram --site=sf');
 
   let failures = 0;
+  let siteFailed = false;
   for (const site of sites) {
     try {
       if (test) await runTest(test, site);
@@ -742,6 +761,7 @@ async function main() {
       }
     } catch (e) {
       // Un sito rotto non blocca gli altri.
+      siteFailed = true;
       console.error(`❌ ${site.name}: ${e.message}`);
       if (dry || test) failures++;
       // Problemi del sito (feed non raggiungibile, ecc.): avviso (e esecuzione "rossa" su GitHub) solo se durano da almeno
@@ -761,6 +781,7 @@ async function main() {
       }
     }
   }
+  if (!dry && !test) await recordRunIp(!siteFailed);
   if (NEED_RESTART && !dry && !test) await restartOnNewRunner(NEED_RESTART);
   if (failures) process.exitCode = 1; // run rosso su GitHub -> arriva una mail
 }
