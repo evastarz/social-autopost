@@ -728,18 +728,26 @@ const wantRestart = (motivo) => { NEED_RESTART ??= motivo; };
 // serve a mostrare all'hosting quali indirizzi funzionano e quali no.
 async function recordRunIp(ok) {
   const run = process.env.GITHUB_RUN_ID;
-  if (!run) return;
+  if (!run) return null;
   const file = path.join(env('STATE_DIR', path.join(HERE, 'state')), 'runs-ip.json');
   let list = [];
   try { list = JSON.parse(await readFile(file, 'utf8')); } catch {}
-  if (list.some((r) => r.run === run)) return;
+  if (list.some((r) => r.run === run)) return null;
   let ip = '?';
   try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) })).text()).trim(); } catch {}
-  list.push({ t: new Date().toISOString(), run, ip, primo_controllo: ok ? 'ok' : 'errore' });
+  const entry = { t: new Date().toISOString(), run, ip, primo_controllo: ok ? 'ok' : 'errore' };
+  // Riavvio rapido: se già al PRIMO controllo di un giro i siti non rispondono, con ogni probabilità il computer di GitHub
+  // assegnato è uno di quelli che l'hosting non accetta (finora: quasi tutti i giri partiti da indirizzi Amazon; mai quelli
+  // Microsoft). Inutile aspettare 10 minuti: ne chiedo subito un altro. Limite: massimo 4 riavvii rapidi ogni 15 minuti, così
+  // un guasto vero dell'hosting non provoca una pioggia di riavvii (poi vale la regola dei 10 minuti).
+  const recenti = list.filter((r) => r.rapido && Date.now() - Date.parse(r.t) < 15 * 60e3).length;
+  if (!ok && recenti < 4) entry.rapido = true;
+  list.push(entry);
   try {
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, JSON.stringify(list.slice(-300), null, 1) + '\n');
   } catch {}
+  return entry;
 }
 
 async function main() {
@@ -781,7 +789,10 @@ async function main() {
       }
     }
   }
-  if (!dry && !test) await recordRunIp(!siteFailed);
+  if (!dry && !test) {
+    const voce = await recordRunIp(!siteFailed);
+    if (voce?.rapido) wantRestart(`primo controllo del giro fallito (computer ${voce.ip}): riavvio rapido su un altro computer`);
+  }
   if (NEED_RESTART && !dry && !test) await restartOnNewRunner(NEED_RESTART);
   if (failures) process.exitCode = 1; // run rosso su GitHub -> arriva una mail
 }
