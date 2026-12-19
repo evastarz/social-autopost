@@ -1,0 +1,105 @@
+DATI SUI PROBLEMI DI CONNESSIONE A tuttoinedicola.it E www.scontrinofelice.it
+Controllo automatico: una richiesta GET a /feed/ ogni 5 minuti per sito, da computer di GitHub Actions.
+Orari in ora italiana (UTC+1). Server: tuttoinedicola.it = 86.105.14.25; www.scontrinofelice.it = 86.105.14.22.
+Sintomo: il server presenta il certificato "*.vhosting-it.com" (DigiCert) invece di quello del dominio, oppure non risponde (timeout).
+
+1) EPISODI (58), sempre su entrambi i siti insieme
+   (le durate sono approssimative; dopo ~10 minuti il mio sistema cambia computer e il problema scompare)
+   10/11/2026 dalle 05:01 alle 05:24 (circa 23 min)
+   10/11/2026 dalle 05:53 alle 05:53 (circa 1 min)
+   10/11/2026 dalle 21:22 alle 21:39 (circa 17 min)
+   12/11/2026 dalle 01:56 alle 02:36 (circa 39 min)
+   18/11/2026 dalle 04:53 alle 05:05 (circa 11 min)
+   20/11/2026 dalle 12:46 alle 12:58 (circa 11 min)
+   27/11/2026 dalle 12:14 alle 12:25 (circa 11 min)
+   28/11/2026 dalle 16:16 alle 16:27 (circa 11 min)
+   30/11/2026 dalle 01:19 alle 01:30 (circa 11 min)
+   01/12/2026 dalle 23:05 alle 23:29 (circa 23 min)
+   03/12/2026 dalle 01:40 alle 01:51 (circa 11 min)
+   03/12/2026 dalle 17:05 alle 17:17 (circa 12 min)
+   03/12/2026 dalle 20:41 alle 20:52 (circa 11 min)
+   05/12/2026 dalle 02:24 alle 02:35 (circa 11 min)
+   06/12/2026 dalle 03:04 alle 03:16 (circa 12 min)
+   06/12/2026 dalle 07:30 alle 07:42 (circa 12 min)
+   06/12/2026 dalle 20:21 alle 20:33 (circa 11 min)
+   06/12/2026 dalle 21:24 alle 21:36 (circa 11 min)
+   07/12/2026 dalle 05:12 alle 05:23 (circa 11 min)
+   07/12/2026 dalle 07:05 alle 07:17 (circa 12 min)
+   07/12/2026 dalle 08:09 alle 08:20 (circa 11 min)
+   09/12/2026 dalle 17:41 alle 17:53 (circa 11 min)
+   09/12/2026 dalle 21:57 alle 21:57 (circa 1 min)
+   10/12/2026 dalle 23:26 alle 23:37 (circa 11 min)
+   11/12/2026 dalle 05:32 alle 05:44 (circa 11 min)
+   11/12/2026 dalle 15:01 alle 15:14 (circa 12 min)
+   12/12/2026 dalle 05:35 alle 05:47 (circa 12 min)
+   12/12/2026 dalle 08:20 alle 08:32 (circa 12 min)
+   13/12/2026 dalle 04:45 alle 04:58 (circa 12 min)
+   14/12/2026 dalle 18:23 alle 18:35 (circa 12 min)
+   14/12/2026 dalle 23:40 alle 23:52 (circa 12 min)
+   15/12/2026 dalle 01:34 alle 01:46 (circa 11 min)
+   15/12/2026 dalle 10:12 alle 10:24 (circa 12 min)
+   16/12/2026 dalle 04:07 alle 04:20 (circa 12 min)
+   16/12/2026 dalle 08:33 alle 08:46 (circa 12 min)
+   16/12/2026 dalle 09:37 alle 09:49 (circa 12 min)
+   16/12/2026 dalle 14:53 alle 15:20 (circa 26 min)
+   17/12/2026 dalle 01:27 alle 01:39 (circa 12 min)
+   17/12/2026 dalle 03:21 alle 03:34 (circa 12 min)
+   17/12/2026 dalle 11:09 alle 11:22 (circa 12 min)
+   17/12/2026 dalle 15:36 alle 15:49 (circa 12 min)
+   17/12/2026 dalle 22:35 alle 22:47 (circa 12 min)
+   18/12/2026 dalle 00:29 alle 00:41 (circa 12 min)
+   18/12/2026 dalle 02:23 alle 02:49 (circa 25 min)
+   18/12/2026 dalle 06:12 alle 06:24 (circa 12 min)
+   18/12/2026 dalle 08:06 alle 08:19 (circa 12 min)
+   18/12/2026 dalle 09:11 alle 09:23 (circa 12 min)
+   18/12/2026 dalle 11:05 alle 11:18 (circa 12 min)
+   18/12/2026 dalle 13:00 alle 13:13 (circa 12 min)
+   18/12/2026 dalle 19:08 alle 19:20 (circa 12 min)
+   18/12/2026 dalle 21:03 alle 21:15 (circa 12 min)
+   18/12/2026 dalle 23:48 alle 00:13 (circa 25 min)
+   19/12/2026 dalle 12:03 alle 12:15 (circa 12 min)
+   19/12/2026 dalle 13:57 alle 14:09 (circa 11 min)
+   19/12/2026 dalle 15:52 alle 16:04 (circa 12 min)
+   19/12/2026 dalle 20:19 alle 20:32 (circa 12 min)
+   19/12/2026 dalle 21:23 alle 21:36 (circa 12 min)
+   19/12/2026 dalle 22:28 alle 23:07 (circa 39 min)
+
+2) INDIRIZZO DEL COMPUTER CHE ESEGUE IL CONTROLLO E ESITO DEL PRIMO CONTROLLO DI OGNI GIRO
+   (dal 19/12/2026 alle 00:14 in poi)
+   ora italiana     | indirizzo IP       | primo controllo
+   19/12 00:14:12  | 57.154.6.99        | riuscito
+   19/12 01:04:50  | 135.119.22.210     | riuscito
+   19/12 02:46:00  | 20.169.77.229      | riuscito
+   19/12 03:36:42  | 20.171.32.62       | riuscito
+   19/12 04:27:23  | 20.83.228.228      | riuscito
+   19/12 05:18:03  | 20.171.194.146     | riuscito
+   19/12 06:08:41  | 20.49.15.204       | riuscito
+   19/12 06:59:12  | 128.85.154.196     | riuscito
+   19/12 07:49:46  | 172.169.239.51     | riuscito
+   19/12 08:40:22  | 20.120.183.54      | riuscito
+   19/12 09:31:02  | 57.154.5.240       | riuscito
+   19/12 10:21:39  | 52.154.20.47       | riuscito
+   19/12 11:12:18  | 20.120.183.192     | riuscito
+   19/12 12:04:02  | 98.89.53.239       | FALLITO
+   19/12 12:15:57  | 20.40.223.51       | riuscito
+   19/12 13:06:36  | 52.155.48.57       | riuscito
+   19/12 13:58:08  | 3.42.157.167       | FALLITO
+   19/12 14:10:22  | 74.249.190.49      | riuscito
+   19/12 15:01:04  | 128.24.125.128     | riuscito
+   19/12 15:52:57  | 34.223.158.89      | FALLITO
+   19/12 16:05:29  | 20.236.52.82       | riuscito
+   19/12 16:56:11  | 20.228.220.115     | riuscito
+   19/12 17:46:44  | 172.208.127.90     | riuscito
+   19/12 18:37:56  | 134.138.32.81      | riuscito
+   19/12 19:28:51  | 51.8.146.155       | riuscito
+   19/12 20:20:32  | 3.42.157.114       | FALLITO
+   19/12 20:32:49  | 74.235.126.80      | riuscito
+   19/12 21:24:30  | 3.41.210.120       | FALLITO
+   19/12 21:36:52  | 52.160.200.194     | riuscito
+   19/12 22:28:42  | 3.42.157.145       | FALLITO
+   19/12 22:42:26  | 3.42.157.144       | FALLITO
+   19/12 22:55:42  | 48.200.99.47       | FALLITO
+   19/12 23:08:27  | 20.171.23.115      | riuscito
+
+   Totale: 33 giri, 25 riusciti, 8 falliti.
+   Indirizzi falliti: 3.41.210.120, 3.42.157.114, 3.42.157.144, 3.42.157.145, 3.42.157.167, 34.223.158.89, 48.200.99.47, 98.89.53.239
