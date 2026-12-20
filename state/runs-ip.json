@@ -300,5 +300,11 @@
   "ip": "3.42.157.172",
   "primo_controllo": "errore",
   "rapido": true
+ },
+ {
+  "t": "2026-12-20T11:42:12.386Z",
+  "run": "50620491722",
+  "ip": "172.215.216.228",
+  "primo_controllo": "ok"
  }
 ]
