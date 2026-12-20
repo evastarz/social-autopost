@@ -2223,5 +2223,17 @@
   "site": "sf",
   "errore": "Feed non raggiungibile: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
   "rete": "IP di questo computer GitHub: 3.42.157.143 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns1.siteground.net, ns2.siteground.net | 86.105.14.22 -> nessuna risposta (timeout)"
+ },
+ {
+  "t": "2026-12-20T11:41:08.770Z",
+  "site": "tie",
+  "errore": "Feed non raggiungibile: fetch failed (ETIMEDOUT)",
+  "rete": "IP di questo computer GitHub: 3.42.157.172 | A: 86.105.14.25 | AAAA: 2a0c:79c0:2:19::4 | NS: sdns4.vhosting-it.com, sdns2.vhosting-it.com, cpanel17.vhosting-it.com, sdns3.vhosting-it.com, sdns1.vhosting-it.com | 86.105.14.25 -> nessuna risposta (timeout) | 2a0c:79c0:2:19::4 -> errore ENETUNREACH"
+ },
+ {
+  "t": "2026-12-20T11:41:39.539Z",
+  "site": "sf",
+  "errore": "Feed non raggiungibile: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
+  "rete": "IP di questo computer GitHub: 3.42.157.172 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns1.siteground.net, ns2.siteground.net | 86.105.14.22 -> certificato per [*.vhosting-it.com; *.vhosting-it.com, vhosting-it.com] emesso da DigiCert Inc, scade Jan  7 23:59:59 2027 GMT, nome NON CORRISPONDE"
  }
 ]
