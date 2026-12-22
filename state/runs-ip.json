@@ -677,5 +677,11 @@
   "ip": "3.42.157.139",
   "primo_controllo": "errore",
   "rapido": true
+ },
+ {
+  "t": "2026-12-22T00:43:45.517Z",
+  "run": "50937757316",
+  "ip": "20.84.157.243",
+  "primo_controllo": "ok"
  }
 ]
