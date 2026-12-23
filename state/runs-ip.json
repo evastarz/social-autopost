@@ -957,5 +957,12 @@
   "ip": "3.42.157.124",
   "primo_controllo": "errore",
   "rapido": true
+ },
+ {
+  "t": "2026-12-23T06:34:04.663Z",
+  "run": "51266807989",
+  "ip": "{\"error\": \"Too Many Requests\"}",
+  "primo_controllo": "errore",
+  "rapido": true
  }
 ]
