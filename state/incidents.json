@@ -1,15 +1,5 @@
 [
  {
-  "t": "2026-11-30T00:19:17.727Z",
-  "site": "sf",
-  "errore": "Feed non raggiungibile: fetch failed (ERR_TLS_CERT_ALTNAME_INVALID)"
- },
- {
-  "t": "2026-11-30T00:24:29.308Z",
-  "site": "tie",
-  "errore": "Feed non raggiungibile: fetch failed (ERR_TLS_CERT_ALTNAME_INVALID)"
- },
- {
   "t": "2026-11-30T00:24:51.551Z",
   "site": "sf",
   "errore": "Feed non raggiungibile: fetch failed (ERR_TLS_CERT_ALTNAME_INVALID)"
@@ -2381,5 +2371,17 @@
   "site": "sf",
   "errore": "Feed non raggiungibile: fetch failed (ERR_TLS_CERT_ALTNAME_INVALID)",
   "rete": "IP di questo computer GitHub: 74.249.135.113 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns1.siteground.net, ns2.siteground.net | 86.105.14.22 -> nessuna risposta (timeout)"
+ },
+ {
+  "t": "2026-12-23T16:50:49.240Z",
+  "site": "tie",
+  "errore": "Feed non raggiungibile: fetch failed (ERR_TLS_CERT_ALTNAME_INVALID)",
+  "rete": "IP di questo computer GitHub: 20.118.29.112 | A: 86.105.14.25 | AAAA: 2a0c:79c0:2:19::4 | NS: sdns3.vhosting-it.com, sdns2.vhosting-it.com, sdns1.vhosting-it.com, sdns4.vhosting-it.com, cpanel17.vhosting-it.com | 86.105.14.25 -> nessuna risposta (timeout) | 2a0c:79c0:2:19::4 -> errore ENETUNREACH"
+ },
+ {
+  "t": "2026-12-23T16:51:33.447Z",
+  "site": "sf",
+  "errore": "Feed non raggiungibile: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
+  "rete": "IP di questo computer GitHub: 20.118.29.112 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns2.siteground.net, ns1.siteground.net | 86.105.14.22 -> nessuna risposta (timeout)"
  }
 ]
