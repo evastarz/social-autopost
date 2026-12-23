@@ -964,5 +964,11 @@
   "ip": "{\"error\": \"Too Many Requests\"}",
   "primo_controllo": "errore",
   "rapido": true
+ },
+ {
+  "t": "2026-12-23T06:34:39.325Z",
+  "run": "51267068556",
+  "ip": "135.119.210.241",
+  "primo_controllo": "ok"
  }
 ]
