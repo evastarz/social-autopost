@@ -1612,5 +1612,11 @@
   "ip": "20.55.95.134",
   "primo_controllo": "errore",
   "rapido": true
+ },
+ {
+  "t": "2026-12-26T02:42:26.927Z",
+  "run": "51885505130",
+  "ip": "20.161.30.228",
+  "primo_controllo": "ok"
  }
 ]
