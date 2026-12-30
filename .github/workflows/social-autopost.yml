@@ -42,7 +42,18 @@ jobs:
           node-version: 22
       - name: Pubblica
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }} # tutte le chiavi, con prefisso del sito (TIE_..., SF_...)
+          # Solo le chiavi che servono, una per una (GitHub blocca i file che passano tutti i segreti insieme).
+          # Per un sito nuovo, o per riattivare X, aggiungere qui le righe con il suo prefisso.
+          ALERT_TG_CHAT_ID: ${{ secrets.ALERT_TG_CHAT_ID }}
+          ALERT_TG_BOT_TOKEN: ${{ secrets.ALERT_TG_BOT_TOKEN }}
+          TIE_FB_PAGE_ID: ${{ secrets.TIE_FB_PAGE_ID }}
+          TIE_FB_PAGE_TOKEN: ${{ secrets.TIE_FB_PAGE_TOKEN }}
+          TIE_TG_BOT_TOKEN: ${{ secrets.TIE_TG_BOT_TOKEN }}
+          TIE_TG_CHAT_ID: ${{ secrets.TIE_TG_CHAT_ID }}
+          SF_FB_PAGE_ID: ${{ secrets.SF_FB_PAGE_ID }}
+          SF_FB_PAGE_TOKEN: ${{ secrets.SF_FB_PAGE_TOKEN }}
+          SF_TG_BOT_TOKEN: ${{ secrets.SF_TG_BOT_TOKEN }}
+          SF_TG_CHAT_ID: ${{ secrets.SF_TG_CHAT_ID }}
           TEST_SITE: ${{ inputs.test_site }}
           DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}

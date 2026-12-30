@@ -33,7 +33,9 @@ scaduta o cambiata, 403 = la chiave non ha accesso a questa repository. Si prova
 
 ## Aggiungere un sito
 
-Una riga in `sites.json` (`id`, `name`, `feed`, `prefix`) e i segreti con quel prefisso. Niente altro.
+Una riga in `sites.json` (`id`, `name`, `feed`, `prefix`), i segreti con quel prefisso e le righe corrispondenti nella sezione `env` di
+`.github/workflows/social-autopost.yml`. Vale anche per riattivare X (`TIE_X_API_KEY` ecc.). Non usare `toJSON(secrets)`: dal 2026 GitHub
+trattiene quei giri come sospetti ("Action required") finché qualcuno non li approva a mano.
 
 ## Segreti (Settings → Secrets and variables → Actions → New repository secret)
 

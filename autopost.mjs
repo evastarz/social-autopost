@@ -26,10 +26,15 @@ import path from 'node:path';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const env = (k, d = '') => (process.env[k] ?? d).trim();
 
-// Credenziali del sito che si sta elaborando. Su GitHub arrivano tutte insieme in SECRETS_JSON
+// Credenziali del sito che si sta elaborando. Su GitHub il workflow le passa una per una; altrove si può usare SECRETS_JSON
 // (es. TIE_FB_PAGE_ID, SF_FB_PAGE_ID...); in locale si possono usare normali variabili d'ambiente con lo stesso nome.
 let ALL_SECRETS = {};
 try { ALL_SECRETS = JSON.parse(process.env.SECRETS_JSON || '{}'); } catch {}
+if (!Object.keys(ALL_SECRETS).length) {
+  // Chiavi passate una per una; quelle vuote (segreto non impostato) contano come assenti.
+  ALL_SECRETS = Object.fromEntries(Object.keys(process.env).sort()
+    .filter((k) => /^[A-Z0-9]+_(FB|TG|X)_[A-Z_]+$/.test(k) && process.env[k].trim()).map((k) => [k, process.env[k]]));
+}
 let CURRENT = {};
 const sec = (k) => String(CURRENT[k] ?? '').trim();
 export const loadSecrets = (prefix) => {
