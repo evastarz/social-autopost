@@ -547,7 +547,7 @@ async function runSite(site, dry) {
       } catch (e) {
         console.error(`❌ ${n.name}: "${it.title}" — ${e.message}`);
         // Se il social non ha nemmeno risposto (connessione interrotta, timeout: nessun codice HTTP) è quasi sempre un intoppo
-        // passeggero: ritento ogni 5 minuti e avviso (e segno l'esecuzione "rossa") solo se dura da 15 minuti.
+        // passeggero: ritento al giro dopo (10 minuti) e avviso (e segno l'esecuzione "rossa") solo se dura da 15 minuti.
         // Se invece il social ha risposto con un errore (token, permessi, canale non trovato…) avviso subito.
         const transient = !(e.info && e.info.http);
         let alertNow = !transient;
@@ -740,7 +740,7 @@ async function logIncident(siteId, message, rete) {
 }
 
 // Se in questo giro il collegamento con i siti o con un social non funziona da 10+ minuti, è quasi sempre il computer di GitHub
-// assegnato al giro (certi non parlano bene con i tuoi siti/Telegram, e restano così per tutti i 50 minuti): lancio un nuovo giro
+// assegnato al giro (certi non parlano bene con i tuoi siti/Telegram, e restano così per tutto il giro): lancio un nuovo giro
 // (che parte su un altro computer) e fermo questo. Prima salvo lo stato, per non perdere i post già fatti.
 let NEED_RESTART = null;
 const gh = (args) => new Promise((resolve) => execFile('gh', args, { timeout: 90000 }, (err, so, se) => resolve({ ok: !err, out: `${so || ''}${se || ''}` })));
@@ -781,6 +781,8 @@ async function recordRunIp(ok) {
   let list = [];
   try { list = JSON.parse(await readFile(file, 'utf8')); } catch {}
   if (list.some((r) => r.run === run)) return null;
+  // Con un giro ogni 10 minuti basta un controllo riuscito all'ora; gli errori invece si registrano sempre.
+  if (ok && list.some((r) => r.primo_controllo === 'ok' && Date.now() - Date.parse(r.t) < 55 * 60e3)) return null;
   let ip = '?';
   try { ip = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) })).text()).trim(); } catch {}
   const entry = { t: new Date().toISOString(), run, ip, primo_controllo: ok ? 'ok' : 'errore' };
@@ -868,6 +870,6 @@ async function main() {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   main().catch((e) => {
     console.error(e.message);
-    process.exit(1);
+    process.exit(2); // guasto del programma: su GitHub il giro risulta fallito
   });
 }
