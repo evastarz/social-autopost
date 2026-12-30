@@ -1,11 +1,8 @@
 name: Pubblica nuovi articoli sui social
 
-# Come parte: GitHub non avvia in modo affidabile le esecuzioni programmate (cron), quindi ogni esecuzione
-# resta attiva circa 50 minuti, controlla i siti ogni 5 minuti e, alla fine, rilancia sé stessa.
-# Il cron resta come riserva se la catena si interrompe.
+# Come parte: lo avvia cron-job.org ogni 10 minuti ("Sveglia social autopost", account di Eva). Ogni giro controlla una volta
+# e finisce. Gli avvii programmati di GitHub non sono affidabili: come riserva c'è solo la guardia (guardia.yml).
 on:
-  schedule:
-    - cron: '4,19,34,49 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -27,7 +24,7 @@ on:
 
 permissions:
   contents: write # salva l'elenco dei già pubblicati
-  actions: write  # permette di rilanciare il workflow da solo
+  actions: write  # permette di ripartire su un altro computer se il sito non risponde
 
 # Le prove manuali hanno un gruppo a parte, così non aspettano la fine del giro in corso.
 concurrency:
@@ -37,7 +34,7 @@ concurrency:
 jobs:
   autopost:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,21 +56,21 @@ jobs:
             exit $?
           fi
 
-          # Giro normale: controlla ogni 5 minuti per ~50 minuti, poi si rilancia.
+          # Giro normale: un solo controllo. Codice 1 = un sito o un social non risponde (l'avviso è già su Telegram);
+          # solo un guasto del programma o il mancato salvataggio segnano il giro come fallito.
           git config user.name "autopost-bot"
           git config user.email "autopost-bot@users.noreply.github.com"
-          end=$(( $(date +%s) + 3000 ))
-          failed=0
-          while true; do
-            node autopost.mjs || { failed=1; echo "::error::Errore in questo controllo (vedi sopra)"; }
-            git add state
-            if ! git diff --cached --quiet; then
-              git commit -q -m "autopost: aggiorna elenco articoli pubblicati"
-              git pull -q --rebase origin main && git push -q || echo "::warning::Salvataggio dell'elenco non riuscito"
-            fi
-            [ "$(date +%s)" -ge "$end" ] && break
-            sleep 300
-          done
-          # Rilancia il prossimo giro (se non riesce, ci pensa il cron di riserva).
-          gh workflow run social-autopost.yml --ref main || echo "::warning::Rilancio non riuscito"
-          exit $failed
+          esito=0
+          node autopost.mjs || esito=$?
+          git add state
+          if ! git diff --cached --quiet; then
+            git commit -q -m "autopost: aggiorna elenco articoli pubblicati"
+            salvato=no
+            for prova in 1 2 3; do
+              if git pull -q --rebase origin main && git push -q; then salvato=si; break; fi
+              sleep 5
+            done
+            if [ "$salvato" = no ]; then echo "::error::Salvataggio dell'elenco non riuscito"; exit 3; fi
+          fi
+          if [ "$esito" -gt 1 ]; then exit "$esito"; fi
+          if [ "$esito" -eq 1 ]; then echo "::warning::Un sito o un social non risponde (vedi sopra)"; fi

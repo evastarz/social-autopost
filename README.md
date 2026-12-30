@@ -1,11 +1,12 @@
 # Autopost: nuovi articoli dei siti → Facebook, Telegram (e X)
 
-Ogni 5 minuti circa il programma controlla l'RSS dei siti elencati in `sites.json` (ora **TuttoInEdicola** e **ScontrinoFelice**) e
+Ogni 10 minuti il programma controlla l'RSS dei siti elencati in `sites.json` (ora **TuttoInEdicola** e **ScontrinoFelice**) e
 pubblica gli articoli nuovi sulla Pagina Facebook, sul canale Telegram (e su X, se configurato) **di quel sito**.
 Gira sui server di GitHub: il PC può restare spento.
-Come parte: il cron di GitHub non è affidabile, quindi ogni esecuzione resta attiva ~50 minuti (controllo ogni 5 minuti) e
-alla fine **rilancia sé stessa**; il cron ogni 15 minuti resta come riserva. Se cambi un segreto, il nuovo valore vale
-dal giro successivo (entro ~50 minuti): per applicarlo subito, *Run workflow* con "nessuna prova".
+Come parte: lo avvia **cron-job.org** (account di Eva, cronjob "Sveglia social autopost") ai minuti 3, 13, 23, 33, 43 e 53 di ogni ora,
+con una chiamata `POST` a `https://api.github.com/repos/evastarz/social-autopost/actions/workflows/social-autopost.yml/dispatches` e corpo
+`{"ref":"main"}` (risposta giusta: 204). Ogni giro fa un solo controllo e finisce in meno di un minuto. Fino al 30/12/2026 restava invece
+acceso di continuo e si rilanciava da solo. Se cambi un segreto, il nuovo valore vale dal giro successivo: per applicarlo subito, *Run workflow* con "nessuna prova".
 
 - Post = solo **titolo + link**; l'anteprima la crea il social dal link.
 - Prima di ogni post su Facebook lo script fa **rileggere la pagina** a Facebook (come "Scrapa di nuovo" nel Debugger di
@@ -15,20 +16,20 @@ dal giro successivo (entro ~50 minuti): per applicarlo subito, *Run workflow* co
 - Primo avvio di ogni sito: segna gli articoli già esistenti come "visti" e **non** li pubblica.
 - Pubblica solo articoli di meno di 48 ore, al massimo 3 per volta, mai due volte lo stesso **a meno che** tu cambi la data
   dell'articolo portandola a dopo l'ultima pubblicazione (es. la data di oggi): in quel caso lo ripubblica.
-- Se un social o un sito dà errore, il run diventa rosso su GitHub (arriva una mail), gli altri siti vanno avanti e al giro
-  dopo riprova. Un social è attivo solo se ha tutte le sue chiavi.
+- Se un social o un sito dà errore arriva un avviso su Telegram, gli altri siti vanno avanti e al giro dopo riprova. Il run diventa
+  rosso su GitHub (con una mail) solo se si guasta il programma o non riesce a salvare il registro. Un social è attivo solo se ha tutte le sue chiavi.
 
 ## Spegnere un social per un sito (senza toccare i segreti)
 
 In `sites.json`, aggiungi `"disabled": ["x"]` (o `"facebook"`, `"telegram"`) al sito: quel social non viene usato **e non manda avvisi
 di errore**. Per riattivarlo basta togliere la voce. Ora: X è spento per entrambi i siti (il piano X è a consumo e serve credito sull'account X).
 
-## La guardia (riavvia il programma se si ferma)
+## La guardia (riserva se cron-job.org si ferma)
 
-Il workflow `guardia.yml` controlla che il programma principale sia in esecuzione: parte appena finisce un giro e ogni ~10 minuti.
-Se non c'è nessun giro attivo lo riavvia e ti avvisa su Telegram (stesso `ALERT_TG_CHAT_ID` degli altri avvisi); se un giro risulta
-bloccato da più di 80 minuti lo interrompe e lo riavvia. Si prova da *Actions → Guardia del programma → Run workflow* con
-"Solo controllo" spuntato (dice come stanno le cose senza riavviare niente).
+Il workflow `guardia.yml` parte circa ogni ora. Se l'ultimo giro è più vecchio di 25 minuti avvia lui il programma; se cron-job.org non lo
+avvia da più di 45 minuti manda **un** avviso su Telegram (`ALERT_TG_CHAT_ID`). In quel caso guardare su cron-job.org: 401 = chiave GitHub
+scaduta o cambiata, 403 = la chiave non ha accesso a questa repository. Si prova da *Actions → Guardia del programma → Run workflow* con
+"Solo controllo" spuntato.
 
 ## Aggiungere un sito
 
@@ -118,10 +119,10 @@ Canali); l'API WhatsApp Business è a pagamento e solo per messaggi modello a ch
   della Pagina: se quello con lo stesso link c'è già, non lo ripete. Per Telegram questo controllo non è possibile (un bot non
   può rileggere un canale): una connessione caduta nel momento sbagliato può causare un doppione, da cancellare a mano.
 - **Termini di GitHub:** le condizioni d'uso di GitHub Actions escludono l'uso "non collegato alla produzione, ai test, al rilascio
-  o alla pubblicazione del progetto software" della repository. Un programma che gira di continuo per pubblicare sui social è in
-  una zona grigia: GitHub potrebbe limitare o fermare le esecuzioni senza preavviso. **Piano B** (portabile): `node autopost.mjs`
+  o alla pubblicazione del progetto software" della repository. Un programma che pubblica sui social è in
+  una zona grigia (per questo dal 30/12/2026 non resta più acceso di continuo): GitHub potrebbe limitare o fermare le esecuzioni senza preavviso. **Piano B** (portabile): `node autopost.mjs`
   funziona su qualunque computer/server sempre acceso, con Node 22 e le stesse chiavi come variabili d'ambiente
-  (`SECRETS_JSON` con i segreti, oppure `TIE_FB_PAGE_ID=…` ecc.), lanciato ogni 5 minuti da `cron`; il registro è nella cartella
+  (`SECRETS_JSON` con i segreti, oppure `TIE_FB_PAGE_ID=…` ecc.), lanciato ogni 10 minuti da `cron`; il registro è nella cartella
   `state/` (la tieni nella repository o su disco).
 - **Meta (Facebook):** il token dell'utente di sistema non scade, ma Meta può chiedere ogni tanto una conferma dell'uso dei dati
   dell'app (*Data Use Checkup*) per la mail dell'account sviluppatore: non ignorarla, altrimenti l'app può essere limitata.

@@ -1,22 +1,19 @@
 name: Guardia del programma
 
-# Se i controlli dei siti si fermano (GitHub a volte non rilancia il giro), questa guardia li riavvia e te lo dice su Telegram.
-# Parte in due modi indipendenti: appena finisce un giro del programma principale, e ogni 10 minuti circa (cron di riserva).
+# Riserva: se cron-job.org smette di avviare il programma, questa guardia lo avvia al suo posto e avvisa su Telegram.
+# Parte circa ogni ora (GitHub può ritardare).
 on:
-  workflow_run:
-    workflows: ["Pubblica nuovi articoli sui social"]
-    types: [completed]
   schedule:
-    - cron: '3,13,23,33,43,53 * * * *'
+    - cron: '28 * * * *'
   workflow_dispatch:
     inputs:
       solo_controllo:
-        description: 'Solo controllo: dice come stanno le cose, ma non riavvia niente e non manda avvisi'
+        description: 'Solo controllo: dice come stanno le cose, ma non avvia niente e non manda avvisi'
         type: boolean
         default: false
 
 permissions:
-  actions: write   # per rilanciare il programma
+  actions: write   # per avviare il programma
   contents: read
 
 concurrency:
@@ -26,13 +23,12 @@ concurrency:
 jobs:
   guardia:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
-      - name: Controlla e, se serve, riavvia
+      - name: Controlla e, se serve, avvia
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          EVENTO: ${{ github.event_name }}
           SOLO: ${{ inputs.solo_controllo }}
           CHAT: ${{ secrets.ALERT_TG_CHAT_ID }}
           TOKEN: ${{ secrets.ALERT_TG_BOT_TOKEN || secrets.SF_TG_BOT_TOKEN }}
@@ -46,39 +42,24 @@ jobs:
                 --data-urlencode "chat_id=$CHAT" --data-urlencode "text=$1" >/dev/null || echo "(avviso Telegram non inviato)"
             fi
           }
-          stato() { gh run list -R "$REPO" -w social-autopost.yml -L 30 --json databaseId,status,createdAt,startedAt,event; }
-          attivi() { stato | jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")] | length'; }
-          bloccati() { stato | jq '[.[] | select(.status=="in_progress" and ((now - (.startedAt|fromdateiso8601)) > 4800))] | length'; }
-
-          # Appena finito un giro: gli lascio il tempo di lanciare il successivo.
-          if [ "$EVENTO" = "workflow_run" ]; then sleep 90; fi
-
-          A=$(attivi); B=$(bloccati)
-          echo "Giri attivi: $A — bloccati da oltre 80 minuti: $B"
-
-          if [ "$B" -gt 0 ]; then
-            avvisa "⚠️ Guardia: un giro del programma risulta bloccato da oltre 80 minuti. Lo interrompo e lo riavvio."
-            if [ "$SOLO" != "true" ]; then
-              for id in $(stato | jq -r '.[] | select(.status=="in_progress" and ((now - (.startedAt|fromdateiso8601)) > 4800)) | .databaseId'); do
-                gh run cancel "$id" -R "$REPO" || true
-              done
-              sleep 10
-              gh workflow run social-autopost.yml -R "$REPO" --ref main
-            fi
-            exit 0
+          giri=$(gh api "repos/$REPO/actions/workflows/social-autopost.yml/runs?per_page=100") || { echo "GitHub non risponde, riprovo al prossimo giro"; exit 0; }
+          # minuti dall'ultimo giro, e dall'ultimo avviato da fuori (cron-job.org), non dal programma stesso
+          minuti='if length == 0 then 99999 else ((now - (.[0].created_at | fromdateiso8601)) / 60 | floor) end'
+          ultimo=$(echo "$giri" | jq "[.workflow_runs[]] | $minuti")
+          sveglia=$(echo "$giri" | jq "[.workflow_runs[] | select(.triggering_actor.login != \"github-actions[bot]\")] | $minuti")
+          echo "Ultimo giro: $ultimo minuti fa. Ultima sveglia di cron-job.org: $sveglia minuti fa."
+          if [ "$ultimo" -gt 25 ] && [ "$SOLO" != "true" ]; then
+            gh workflow run social-autopost.yml -R "$REPO" --ref main && echo "Avviato."
           fi
-
-          if [ "$A" -eq 0 ]; then
-            sleep 25                      # ricontrollo: potrebbe essere solo il cambio tra un giro e il successivo
-            A=$(attivi)
-            if [ "$A" -eq 0 ]; then
-              if [ "$SOLO" = "true" ]; then
-                echo "⚠️ Nessun giro attivo: in modalità normale lo riavvierei e ti avviserei."
-              else
-                gh workflow run social-autopost.yml -R "$REPO" --ref main
-                avvisa "⚠️ Guardia: il programma era fermo (nessun controllo dei siti in corso). L'ho riavviato ora."
-              fi
-              exit 0
+          if [ "$sveglia" -gt 45 ]; then
+            # un solo messaggio: se al controllo precedente la sveglia era già ferma, l'avviso è già partito
+            prima=$(gh api "repos/$REPO/actions/workflows/guardia.yml/runs?per_page=10&event=schedule&status=success" \
+              --jq '[.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"')] | if length == 0 then 0 else ((now - (.[0].created_at | fromdateiso8601)) / 60 | floor) end' || echo 0)
+            if [ "$prima" -gt 0 ] && [ $((sveglia - prima)) -gt 45 ]; then
+              echo "Sveglia ancora ferma: avviso già mandato."
+            else
+              avvisa "⚠️ Guardia: cron-job.org non avvia i post social da $sveglia minuti. Intanto li avvio io circa ogni ora. Controlla su cron-job.org la \"Sveglia social autopost\": 401 = chiave GitHub scaduta o cambiata, 403 = la chiave non ha accesso a social-autopost."
             fi
+          else
+            echo "✅ Tutto regolare."
           fi
-          echo "✅ Tutto regolare."
