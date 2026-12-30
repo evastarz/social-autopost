@@ -15,7 +15,7 @@
 //   STATE_DIR     (default ./state)  un file di registro per sito
 //   --site=<id>   elabora un solo sito di sites.json
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { createHmac, randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import dns from 'node:dns/promises';
@@ -37,6 +37,18 @@ export const loadSecrets = (prefix) => {
   for (const k of ['FB_PAGE_ID','FB_PAGE_TOKEN','TG_BOT_TOKEN','TG_CHAT_ID','X_API_KEY','X_API_SECRET','X_ACCESS_TOKEN','X_ACCESS_SECRET'])
     CURRENT[k] = ALL_SECRETS[`${prefix}_${k}`] ?? process.env[`${prefix}_${k}`] ?? '';
 };
+
+// Scrive un file in modo "atomico": prima su un file temporaneo, poi lo rinomina. Se il processo viene fermato a metà
+// (giro annullato, riavvio, guasto) il file vecchio resta intatto e non resta mai un file troncato.
+async function atomicWrite(file, text) {
+  await mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  await writeFile(tmp, text);
+  await rename(tmp, file);
+}
+
+// Errore del registro degli articoli già pubblicati: grave, perché senza registro si rischiano doppioni o articoli saltati.
+class StateError extends Error {}
 
 // ---------- Errori con dettagli (per le "schede" di avviso) ----------
 export class ApiError extends Error {
@@ -88,6 +100,7 @@ export function diagnose(network, e) {
     if (h === 429) return 'Limite di post di X raggiunto: aspettare.';
     return 'Errore di X: vedere dettagli qui sopra.';
   }
+  if (network === 'registro') return 'Il file con l\'elenco degli articoli già pubblicati è danneggiato o modificato a mano: ripristinare la versione precedente di state/<sito>.json dalla cronologia dei commit su GitHub (pulsante History del file).';
   return 'Causa non riconosciuta: vedere il messaggio d\'errore.';
 }
 
@@ -120,6 +133,7 @@ export async function sendAlert(key, text, force = false) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chat, text: String(text).slice(0, 3500), disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(20000),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.ok) {
@@ -132,8 +146,7 @@ export async function sendAlert(key, text, force = false) {
         const l = typeof log[k] === 'string' ? log[k] : log[k].last;
         if (now - Date.parse(l) > 7 * 86400e3) delete log[k]; // pulizia
       }
-      await mkdir(path.dirname(ALERTS_FILE()), { recursive: true });
-      await writeFile(ALERTS_FILE(), JSON.stringify(log, null, 2) + '\n');
+      await atomicWrite(ALERTS_FILE(), JSON.stringify(log, null, 2) + '\n');
     }
     return true;
   } catch (e) {
@@ -214,7 +227,7 @@ async function fbToken() {
   if (pageTokenCache.has(key)) return pageTokenCache.get(key);
   let token = sec('FB_PAGE_TOKEN');
   try {
-    const res = await fetch(`https://graph.facebook.com/v21.0/${sec('FB_PAGE_ID')}?` + new URLSearchParams({ fields: 'access_token', access_token: token }));
+    const res = await fetch(`https://graph.facebook.com/v21.0/${sec('FB_PAGE_ID')}?` + new URLSearchParams({ fields: 'access_token', access_token: token }), { signal: AbortSignal.timeout(30000) });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json.access_token) token = json.access_token;
   } catch {}
@@ -226,22 +239,51 @@ async function fbToken() {
 // la pagina così l'anteprima usa l'immagine/titolo aggiornati e non quelli in cache.
 async function refreshFacebookPreview(url) {
   const body = new URLSearchParams({ id: url, scrape: 'true', access_token: await fbToken() });
-  const res = await fetch('https://graph.facebook.com/v21.0/', { method: 'POST', body });
+  const res = await fetch('https://graph.facebook.com/v21.0/', { method: 'POST', body, signal: AbortSignal.timeout(45000) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.error) console.warn(`⚠️ Aggiornamento anteprima Facebook non riuscito: ${json.error?.message || res.status}`);
   else console.log(`🔄 Anteprima Facebook aggiornata (immagine: ${json.image?.[0]?.url || 'non trovata'})`);
 }
 
-async function postFacebook(item) {
+// Se la risposta di Facebook non arriva (connessione caduta, tempo scaduto, errore "temporaneo"), il post potrebbe essere
+// uscito lo stesso. Prima di ritentare tra 5 minuti guardo gli ultimi post della Pagina: se c'è già uno con questo link, è fatta.
+const normLink = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+export async function findRecentFacebookPost(link, fetchFn = fetch) {
+  try {
+    const url = `https://graph.facebook.com/v21.0/${sec('FB_PAGE_ID')}/posts?` + new URLSearchParams({ fields: 'id,link,created_time', limit: '15', access_token: await fbToken() });
+    const res = await fetchFn(url, { signal: AbortSignal.timeout(30000) });
+    const json = await res.json().catch(() => ({}));
+    const want = normLink(link);
+    const hit = (json.data || []).find((p) => normLink(p.link) === want && Date.now() - Date.parse(p.created_time) < 30 * 60e3);
+    return hit ? hit.id : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function postFacebook(item) {
   await refreshFacebookPreview(item.link);
   const body = new URLSearchParams({
     message: facebookText(item),
     link: item.link,
     access_token: await fbToken(),
   });
-  const res = await fetch(`https://graph.facebook.com/v21.0/${sec('FB_PAGE_ID')}/feed`, { method: 'POST', body });
+  let res;
+  try {
+    res = await fetch(`https://graph.facebook.com/v21.0/${sec('FB_PAGE_ID')}/feed`, { method: 'POST', body, signal: AbortSignal.timeout(60000) });
+  } catch (e) {
+    const already = await findRecentFacebookPost(item.link);
+    if (already) { console.log(`ℹ️ Facebook: risposta persa, ma il post risulta già pubblicato (${already}): non lo ripeto.`); return already; }
+    throw e;
+  }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.error) throw new ApiError(`Facebook: ${json.error?.message || res.status}`, { http: res.status, error: json.error });
+  if (!res.ok || json.error) {
+    if (json.error?.is_transient || [1, 2].includes(json.error?.code)) {
+      const already = await findRecentFacebookPost(item.link);
+      if (already) { console.log(`ℹ️ Facebook: errore temporaneo, ma il post risulta già pubblicato (${already}): non lo ripeto.`); return already; }
+    }
+    throw new ApiError(`Facebook: ${json.error?.message || res.status}`, { http: res.status, error: json.error });
+  }
   return json.id;
 }
 
@@ -331,6 +373,7 @@ async function postX(item) {
     method: 'POST',
     headers: { Authorization: auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: xText(item) }),
+    signal: AbortSignal.timeout(45000),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(`X: ${json.detail || json.title || res.status}`, { http: res.status, title: json.title, detail: json.detail, type: json.type, errors: json.errors, limite_rimasto: res.headers.get('x-rate-limit-remaining') });
@@ -420,6 +463,21 @@ export async function buildAlert(site, network, item, e, state) {
   return lines.join('\n');
 }
 
+// Decide se un articolo va pubblicato su un social. entry = registro dell'articolo (o undefined), dataMs = data dell'articolo.
+//  - mai visto: sì
+//  - già pubblicato su questo social: solo se la data è stata portata DOPO la pubblicazione (ri-datato), con 10 minuti di
+//    margine perché gli articoli possono uscire fino a 5 minuti prima della loro data
+//  - "visto ma mai pubblicato" (seeded, il primo avvio): sì solo se ri-datato dopo quel momento
+export function needsPost(entry, dataMs, network) {
+  if (!entry) return true;
+  if (entry[network]) {
+    const t = Date.parse(entry[network]);
+    return Number.isFinite(t) && dataMs > t + 10 * 60e3;
+  }
+  if (entry.seeded) return dataMs > Date.parse(entry.seeded) + 60e3;
+  return true;
+}
+
 async function runSite(site, dry) {
   console.log(`\n=== ${site.name} ===`);
   loadSecrets(site.prefix);
@@ -431,14 +489,17 @@ async function runSite(site, dry) {
   let firstRun = false;
   try {
     state = JSON.parse(await readFile(stateFile, 'utf8'));
-  } catch {
-    firstRun = true;
+  } catch (e) {
+    // Solo "file inesistente" vale come primo avvio. Un file rovinato NON deve essere trattato come nuovo: ricominciare da zero
+    // segnerebbe come "già visti" gli articoli appena usciti (mai pubblicati) o li ripubblicherebbe.
+    if (e.code === 'ENOENT') firstRun = true;
+    else throw new StateError(`Il registro di ${site.name} (state/${site.id}.json) è illeggibile (${e.message}). Non pubblico niente per non creare doppioni o saltare articoli: va ripristinato dalla cronologia della repository.`);
   }
-  state.posted ??= {};
-  const save = async () => {
-    await mkdir(path.dirname(stateFile), { recursive: true });
-    await writeFile(stateFile, JSON.stringify(state, null, 2) + '\n');
-  };
+  if (!state || typeof state.posted !== 'object' || Array.isArray(state.posted)) {
+    if (!firstRun) throw new StateError(`Il registro di ${site.name} (state/${site.id}.json) ha un formato inatteso.`);
+    state = { posted: {} };
+  }
+  const save = async () => atomicWrite(stateFile, JSON.stringify(state, null, 2) + '\n');
 
   const items = parseFeed(await fetchFeed(env('FEED_URL', site.feed))).sort((a, b) => a.date - b.date); // dal più vecchio
 
@@ -457,18 +518,7 @@ async function runSite(site, dry) {
   // Un articolo "visto ma mai pubblicato" (seeded) conta come nuovo se è stato ripubblicato/ri-datato DOPO quel momento;
   // uno già pubblicato torna "nuovo" se viene ri-datato dopo la pubblicazione
   // (es. i volantini che vengono aggiornati con la stessa pagina e una nuova data).
-  const needs = (it, n) => {
-    const e = state.posted[it.guid];
-    if (!e) return true;
-    // Già pubblicato su questo social: lo ripubblico solo se la data dell'articolo è stata portata DOPO l'ultima pubblicazione
-    // (es. ri-datato a oggi). Margine di 10 minuti, perché gli articoli possono uscire fino a 5 minuti prima della loro data.
-    if (e[n.name]) {
-      const t = Date.parse(e[n.name]);
-      return Number.isFinite(t) && it.date.getTime() > t + 10 * 60e3;
-    }
-    if (e.seeded) return it.date.getTime() > Date.parse(e.seeded) + 60e3;
-    return true;
-  };
+  const needs = (it, n) => needsPost(state.posted[it.guid], it.date.getTime(), n.name);
 
   const now = Date.now();
   const todo = items
@@ -611,8 +661,7 @@ async function readHealth() {
   try { return JSON.parse(await readFile(HEALTH_FILE(), 'utf8')); } catch { return {}; }
 }
 async function writeHealth(h) {
-  await mkdir(path.dirname(HEALTH_FILE()), { recursive: true });
-  await writeFile(HEALTH_FILE(), JSON.stringify(h, null, 2) + '\n');
+  await atomicWrite(HEALTH_FILE(), JSON.stringify(h, null, 2) + '\n');
 }
 async function healthFail(id) {
   // since = da quando dura il problema (anche attraverso più giri); runSince = da quando dura in QUESTO giro (cioè su questo computer di GitHub)
@@ -685,9 +734,8 @@ async function logIncident(siteId, message, rete) {
   try {
     let list = [];
     try { list = JSON.parse(await readFile(INCIDENTS_FILE(), 'utf8')); } catch {}
-    list.push({ t: new Date().toISOString(), site: siteId, errore: String(message).slice(0, 120), ...(rete ? { rete: String(rete).slice(0, 700) } : {}) });
-    await mkdir(path.dirname(INCIDENTS_FILE()), { recursive: true });
-    await writeFile(INCIDENTS_FILE(), JSON.stringify(list.slice(-400), null, 1) + '\n');
+    list.push({ t: new Date().toISOString(), site: siteId, errore: String(message).slice(0, 120), ...(rete ? { rete: String(rete).slice(0, 500) } : {}) });
+    await atomicWrite(INCIDENTS_FILE(), JSON.stringify(list.slice(-250), null, 1) + '\n');
   } catch {}
 }
 
@@ -744,10 +792,22 @@ async function recordRunIp(ok) {
   if (!ok && recenti < 4) entry.rapido = true;
   list.push(entry);
   try {
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, JSON.stringify(list.slice(-300), null, 1) + '\n');
+    await atomicWrite(file, JSON.stringify(list.slice(-300), null, 1) + '\n');
   } catch {}
   return entry;
+}
+
+// Se i post già fatti non sono stati salvati su GitHub (commit locali non inviati), al prossimo giro verrebbero ripubblicati.
+// All'avvio di ogni controllo provo a salvarli; se non ci riesco avviso (di solito: permessi di scrittura tolti alla repository).
+async function ensureStatePushed() {
+  if (!process.env.GITHUB_RUN_ID) return;
+  const ahead = await git(['rev-list', '--count', '@{u}..HEAD']);
+  if (!ahead.ok || !(Number(ahead.out.trim()) > 0)) return;
+  await git(['pull', '-q', '--rebase', 'origin', 'main']);
+  const push = await git(['push', '-q']);
+  if (push.ok) return;
+  console.warn(`⚠️ Impossibile salvare l'elenco degli articoli pubblicati su GitHub: ${push.out.slice(0, 200)}`);
+  await sendAlert('stato|non-salvato', '⚠️ AUTOPOST: non riesco a salvare su GitHub l\'elenco degli articoli già pubblicati. Se dura, al prossimo riavvio gli articoli recenti potrebbero essere ripubblicati (doppioni).\nControlla su GitHub: repository social-autopost > Settings > Actions > General > Workflow permissions: deve essere "Read and write permissions".\nDettaglio: ' + redact(push.out.slice(0, 300)) + '\nSe ti serve aiuto, incolla questo messaggio a Claude.');
 }
 
 async function main() {
@@ -757,6 +817,8 @@ async function main() {
   const sites = JSON.parse(await readFile(path.join(HERE, 'sites.json'), 'utf8')).filter((s) => !only || s.id === only);
   if (!sites.length) throw new Error('Nessun sito trovato in sites.json');
   if (test && !only) throw new Error('Per la prova indica il sito, es. --test=telegram --site=sf');
+
+  if (!dry && !test) await ensureStatePushed();
 
   let failures = 0;
   let siteFailed = false;
@@ -769,8 +831,14 @@ async function main() {
       }
     } catch (e) {
       // Un sito rotto non blocca gli altri.
-      siteFailed = true;
       console.error(`❌ ${site.name}: ${e.message}`);
+      if (e instanceof StateError) {
+        // Registro illeggibile: avviso subito (ogni 6 ore) e nessun riavvio, che non lo risolverebbe.
+        failures++;
+        if (!dry && !test) await sendAlert(`${site.id}|registro`, (await buildAlert(site, 'registro', null, e, null)).replace('Ipotesi:', 'Ipotesi (grave):'));
+        continue;
+      }
+      siteFailed = true;
       if (dry || test) failures++;
       // Problemi del sito (feed non raggiungibile, ecc.): avviso (e esecuzione "rossa" su GitHub) solo se durano da almeno
       // 15 minuti, così i piccoli intoppi passeggeri del server non ti disturbano.

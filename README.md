@@ -104,3 +104,24 @@ Canali); l'API WhatsApp Business è a pagamento e solo per messaggi modello a ch
 ## Cambiare i testi
 
 `facebookText()`, `telegramText()` e `xText()` in `autopost.mjs`.
+
+## Limiti noti e cose da non fare (revisione del 30/12/2026)
+
+- **Non cambiare l'ordine dei canali in `*_TG_CHAT_ID`.** Il primo canale elencato ha il nome storico "telegram" nel registro; se
+  si scambiano, i post recenti verrebbero ripubblicati sul canale sbagliato. Per aggiungere un canale mettilo **in fondo**.
+- **Registro danneggiato:** se `state/<sito>.json` risulta illeggibile il programma **non pubblica niente** e ti avvisa (prima lo
+  trattava come "primo avvio", con il rischio di saltare articoli). Si ripristina dalla cronologia del file su GitHub (pulsante *History*).
+- **Salvataggio su GitHub:** se il programma non riesce a salvare l'elenco dei pubblicati (di solito perché i permessi di scrittura
+  sono stati tolti: *Settings → Actions → General → Workflow permissions → Read and write*), ti avvisa su Telegram: senza
+  salvataggio, al riavvio gli articoli recenti potrebbero essere ripubblicati.
+- **Facebook, risposta persa:** se la connessione cade mentre si pubblica, prima di ritentare il programma guarda gli ultimi post
+  della Pagina: se quello con lo stesso link c'è già, non lo ripete. Per Telegram questo controllo non è possibile (un bot non
+  può rileggere un canale): una connessione caduta nel momento sbagliato può causare un doppione, da cancellare a mano.
+- **Termini di GitHub:** le condizioni d'uso di GitHub Actions escludono l'uso "non collegato alla produzione, ai test, al rilascio
+  o alla pubblicazione del progetto software" della repository. Un programma che gira di continuo per pubblicare sui social è in
+  una zona grigia: GitHub potrebbe limitare o fermare le esecuzioni senza preavviso. **Piano B** (portabile): `node autopost.mjs`
+  funziona su qualunque computer/server sempre acceso, con Node 22 e le stesse chiavi come variabili d'ambiente
+  (`SECRETS_JSON` con i segreti, oppure `TIE_FB_PAGE_ID=…` ecc.), lanciato ogni 5 minuti da `cron`; il registro è nella cartella
+  `state/` (la tieni nella repository o su disco).
+- **Meta (Facebook):** il token dell'utente di sistema non scade, ma Meta può chiedere ogni tanto una conferma dell'uso dei dati
+  dell'app (*Data Use Checkup*) per la mail dell'account sviluppatore: non ignorarla, altrimenti l'app può essere limitata.
