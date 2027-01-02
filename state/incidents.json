@@ -1,17 +1,5 @@
 [
  {
-  "t": "2026-12-26T23:10:01.881Z",
-  "site": "tie",
-  "errore": "Feed non raggiungibile: fetch failed (ETIMEDOUT)",
-  "rete": "IP di questo computer GitHub: 52.200.10.122 | A: 86.105.14.25 | AAAA: 2a0c:79c0:2:19::4 | NS: sdns4.vhosting-it.com, cpanel17.vhosting-it.com, sdns2.vhosting-it.com, sdns1.vhosting-it.com, sdns3.vhosting-it.com | 86.105.14.25 -> certificato per [*.vhosting-it.com; *.vhosting-it.com, vhosting-it.com] emesso da DigiCert Inc, scade Jan  7 23:59:59 2027 GMT, nome NON CORRISPONDE | 2a0c:79c0:2:19::4 -> errore ENETUNREACH"
- },
- {
-  "t": "2026-12-26T23:10:26.513Z",
-  "site": "sf",
-  "errore": "Feed non raggiungibile: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
-  "rete": "IP di questo computer GitHub: 52.200.10.122 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns2.siteground.net, ns1.siteground.net | 86.105.14.22 -> certificato per [*.vhosting-it.com; *.vhosting-it.com, vhosting-it.com] emesso da DigiCert Inc, scade Jan  7 23:59:59 2027 GMT, nome NON CORRISPONDE"
- },
- {
   "t": "2026-12-27T08:28:01.703Z",
   "site": "tie",
   "errore": "Feed non raggiungibile: fetch failed (ETIMEDOUT)",
@@ -1498,5 +1486,17 @@
   "site": "sf",
   "errore": "Feed non raggiungibile: fetch failed (ERR_TLS_CERT_ALTNAME_INVALID)",
   "rete": "IP di questo computer GitHub: 52.200.10.122 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns1.siteground.net, ns2.siteground.net | 86.105.14.22 -> certificato per [*.vhosting-it.com; *.vhosting-it.com, vhosting-it.com] emesso da DigiCert Inc, scade Jan  7 23:59:59 2027 GMT, nome NON CORRISPONDE"
+ },
+ {
+  "t": "2027-01-02T04:56:20.996Z",
+  "site": "tie",
+  "errore": "Feed non raggiungibile: fetch failed (ETIMEDOUT)",
+  "rete": "IP di questo computer GitHub: 128.85.147.117 | A: 86.105.14.25 | AAAA: 2a0c:79c0:2:19::4 | NS: cpanel17.vhosting-it.com, sdns4.vhosting-it.com, sdns3.vhosting-it.com, sdns2.vhosting-it.com, sdns1.vhosting-it.com | 86.105.14.25 -> certificato per [*.vhosting-it.com; *.vhosting-it.com, vhosting-it.com] emesso da DigiCert Inc, scade Jan  7 23:59:59 2027 GMT, nome NON CORRISPONDE | 2a0c:79c0:2:19::4 -> errore ENETUNREACH"
+ },
+ {
+  "t": "2027-01-02T04:57:06.881Z",
+  "site": "sf",
+  "errore": "Feed non raggiungibile: fetch failed (UND_ERR_CONNECT_TIMEOUT)",
+  "rete": "IP di questo computer GitHub: 128.85.147.117 | A: 86.105.14.22 | AAAA: ENODATA | NS: ns2.siteground.net, ns1.siteground.net | 86.105.14.22 -> nessuna risposta (timeout)"
  }
 ]
